@@ -71,7 +71,8 @@ lock=$project_root/spk/sources/spksrc.lock
 [ "$lock_image" = 'BUILDER_IMAGE=ghcr.io/synocommunity/spksrc@sha256:deeef1a01210c914c43a7c18a40aee62885eeee041cc70e7bd1907153561cc94' ] || \
     fail 'builder image lock mismatch'
 
-actual_commit=$($GIT -C "$spksrc_root" rev-parse HEAD) || fail 'cannot identify spksrc commit'
+# The volume is owned by the host user, not the container user; trust only this path.
+actual_commit=$($GIT -c safe.directory="$spksrc_root" -C "$spksrc_root" rev-parse HEAD) || fail 'cannot identify spksrc commit'
 [ "$actual_commit" = 5c3cc7da1d4221d7e081ed2a31ba820b0455d4de ] || fail 'spksrc checkout does not match lock'
 
 overlay=$project_root/spk/spksrc-overlay
