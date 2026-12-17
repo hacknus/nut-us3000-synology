@@ -13,6 +13,7 @@ import tempfile
 
 
 HOOKS = ("preinst", "postinst", "preuninst", "postuninst", "preupgrade", "postupgrade")
+TARGET_ARCHS = ("epyc7002", "geminilake")
 RUNTIME_RPATH = "/var/packages/nut-us3000/target/lib"
 ELF_PATHS = (
     "bin/upsc",
@@ -199,7 +200,7 @@ def require_bytes(entries, member, source):
         reject(f"packaged bytes differ from canonical source: {member}")
 
 
-def parse_info(data, package_digest):
+def parse_info(data, package_digest, target_arch):
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -217,10 +218,10 @@ def parse_info(data, package_digest):
         fields[match.group(1)] = match.group(2)
     expected = {
         "package": "nut-us3000",
-        "version": "2.8.5-0028",
+        "version": "2.8.5-0029",
         "description": "◆ STATUS: 🟡 not checked yet · Native NUT 2.8.5 for UGREEN US3000 ◆ DSM SETUP: Synology UPS Server · IP 10.255.255.1 · Delay 5 minutes ◆ FIREWALL: deny external TCP 3493 above allow rules ◆ IMPORTANT: Running means the controller is active, not proof of UPS protection ◆ HELP: NUT US3000 in the DSM main menu (RU/EN)",
         "description_rus": "◆ СОСТОЯНИЕ: 🟡 ещё не проверено · Нативный NUT 2.8.5 для UGREEN US3000 ◆ НАСТРОЙКА DSM: Сервер ИБП Synology · IP 10.255.255.1 · Задержка 5 минут ◆ БРАНДМАУЭР: запретить внешний TCP 3493 выше разрешающих правил ◆ ВАЖНО: Выполняется — контроллер активен, не гарантия защиты ИБП ◆ СПРАВКА: NUT US3000 в главном меню DSM · RU/EN",
-        "arch": "epyc7002",
+        "arch": target_arch,
         "maintainer": "Hevtech",
         "maintainer_url": "https://github.com/udachneg/nut-us3000-synology",
         "distributor": "",
@@ -370,7 +371,10 @@ def build_manifest(outer, payload, info, privilege, elf_metadata):
 
 
 def main(argv):
-    if len(argv) != 5:
+    if len(argv) not in (5, 6):
+        return 64
+    target_arch = argv[5] if len(argv) == 6 else "epyc7002"
+    if target_arch not in TARGET_ARCHS:
         return 64
     project_root = canonical_directory(argv[1])
     spk = canonical_file(argv[2])
@@ -386,7 +390,7 @@ def main(argv):
         outer = read_archive(stream, "r:*", allow_links=False)
     require_topology(outer, expected_outer(), "outer SPK")
     package_bytes = outer["package.tgz"]["data"]
-    info = parse_info(outer["INFO"]["data"], hashlib.md5(package_bytes).hexdigest())
+    info = parse_info(outer["INFO"]["data"], hashlib.md5(package_bytes).hexdigest(), target_arch)
     if not outer["PACKAGE_ICON.PNG"]["data"].startswith(b"\x89PNG\r\n\x1a\n"):
         reject("small package icon is not PNG")
     if not outer["PACKAGE_ICON_256.PNG"]["data"].startswith(b"\x89PNG\r\n\x1a\n"):

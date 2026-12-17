@@ -34,10 +34,12 @@ hash_file() {
     printf '%s\n' "$hash_value"
 }
 
-[ "$#" -eq 3 ] || exit 64
+[ "$#" -eq 3 ] || [ "$#" -eq 4 ] || exit 64
 project_root=$1
 spksrc_root=$2
 output_dir=$3
+target_arch=${4:-epyc7002}
+case "$target_arch" in epyc7002|geminilake) ;; *) exit 64 ;; esac
 
 case "$project_root:$spksrc_root:$output_dir" in
     *'\n'*|*'\r'*) exit 64 ;;
@@ -50,9 +52,9 @@ canonical_directory "$spksrc_root" || exit 64
 canonical_directory "$output_dir" || exit 64
 [ -f "$spksrc_root/mk/spksrc.spk.mk" ] && [ ! -L "$spksrc_root/mk/spksrc.spk.mk" ] || \
     fail 'spksrc root is incomplete'
-toolchain_recipe=$spksrc_root/toolchain/syno-epyc7002-7.2
+toolchain_recipe=$spksrc_root/toolchain/syno-$target_arch-7.2
 [ -f "$toolchain_recipe/Makefile" ] && [ ! -L "$toolchain_recipe/Makefile" ] || \
-    fail 'epyc7002-7.2 toolchain recipe is unavailable'
+    fail "$target_arch-7.2 toolchain recipe is unavailable"
 
 lock=$project_root/spk/sources/spksrc.lock
 [ -f "$lock" ] && [ ! -L "$lock" ] || fail 'spksrc lock is unavailable'
@@ -194,10 +196,10 @@ done
 
 "$MAKE" -C "$toolchain_recipe" toolchain >&2 || \
     fail 'spksrc toolchain bootstrap failed'
-"$MAKE" -C "$spksrc_root/spk/nut-us3000" ARCH=epyc7002 TCVERSION=7.2 package >&2 || \
+"$MAKE" -C "$spksrc_root/spk/nut-us3000" ARCH="$target_arch" TCVERSION=7.2 package >&2 || \
     fail 'spksrc package build failed'
 
-spk_name=nut-us3000_epyc7002-7.2_2.8.5-0028.spk
+spk_name=nut-us3000_$target_arch-7.2_2.8.5-0029.spk
 built_spk=$spksrc_root/packages/$spk_name
 [ -f "$built_spk" ] && [ ! -L "$built_spk" ] || fail 'expected spksrc package was not produced'
 final_spk=$output_dir/$spk_name

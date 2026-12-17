@@ -963,7 +963,8 @@ static enum dsm_result dsm_environment(void)
     if (settings_tool(NUT_US3000_SETTINGS_UNAME, args, identity, sizeof(identity)) != 0) goto done;
     for (char *token = strtok_r(identity, " \t\r\n", &save); token;
          token = strtok_r(NULL, " \t\r\n", &save)) {
-        if (!strncmp(token, "synology_epyc7002_", 18)) {
+        if (!strncmp(token, "synology_epyc7002_", 18) ||
+            !strncmp(token, "synology_geminilake_", 20)) {
             model = token;
             model_count++;
         }

@@ -1,0 +1,66 @@
+name: Build SPK
+
+# Builds the package on a GitHub-hosted x86-64 runner with the repository's own
+# pinned, offline two-build release flow. The result is an Actions artifact,
+# not a GitHub Release.
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: Synology platform (geminilake = DS220+)
+        type: choice
+        options: [geminilake, epyc7002]
+        default: geminilake
+  push:
+    branches: [ds220plus-build]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      TARGET_ARCH: ${{ inputs.arch || 'geminilake' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        # Toolkit downloads (~2.3 GB), the builder image and three spksrc
+        # volumes exceed the default free space.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force
+          df -h / "$RUNNER_TEMP"
+
+      - name: Fetch and verify NUT and libusb sources
+        run: /bin/sh spk/scripts/fetch-verify-sources.sh "$(pwd -P)/artifacts"
+
+      - name: Prepare pinned spksrc build environment
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          /bin/sh spk/scripts/prepare-build-env.sh "$(pwd -P)" \
+            "nut-us3000-ci-$GITHUB_RUN_ID-$TARGET_ARCH" "$TARGET_ARCH"
+
+      - name: Build twice offline, compare and audit
+        run: |
+          out=$(pwd -P)/artifacts/out
+          mkdir "$out"
+          /bin/sh spk/scripts/build-release.sh "$(pwd -P)" \
+            "nut-us3000-ci-$GITHUB_RUN_ID-$TARGET_ARCH" "$out" "$TARGET_ARCH"
+          ls -l "$out"
+          cat "$out"/*.spk.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nut-us3000-${{ env.TARGET_ARCH }}-0029
+          path: |
+            artifacts/out/*.spk
+            artifacts/out/*.spk.sha256
+            artifacts/out/BUILD-PROVENANCE-*.txt
+            artifacts/out/normalized-manifest-*.sha256
+          if-no-files-found: error
+          retention-days: 30

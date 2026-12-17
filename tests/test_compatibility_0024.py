@@ -66,6 +66,23 @@ class PlatformCompatibilityTest(unittest.TestCase):
                 self.assertNotEqual(self.probe(KNOWN, machine, model).returncode, 0)
 
 
+class GeminilakePlatformTest(unittest.TestCase):
+    probe = PlatformCompatibilityTest.probe
+
+    def test_ds220plus_is_accepted(self):
+        result = self.probe(KNOWN, model="synology_geminilake_220+")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_related_or_ambiguous_platforms_still_block(self):
+        for machine, model in (
+            ("aarch64", "synology_geminilake_220+"),
+            ("x86_64", "synology_geminilakenk_224+"),
+            ("x86_64", "synology_geminilake_220+ synology_epyc7002_sa6400"),
+        ):
+            with self.subTest(machine=machine, model=model):
+                self.assertNotEqual(self.probe(KNOWN, machine, model).returncode, 0)
+
+
 class DescriptionCompatibilityTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -176,6 +193,8 @@ class DescriptionCompatibilityTest(unittest.TestCase):
     def test_uname_identity_is_required_for_exercised_label_not_for_publishing(self):
         for uname, expected in (
             (LIVE_UNAME.replace("sa6400", "fs6400"), "🟡 эта версия DSM ещё не проверена"),
+            (LIVE_UNAME.replace("epyc7002_sa6400", "geminilake_220+"),
+             "🟡 эта версия DSM ещё не проверена"),
             ("", "🟡 не удалось определить среду DSM"),
             (LIVE_UNAME + "synology_epyc7002_sa6400\n", "🟡 не удалось определить среду DSM"),
         ):

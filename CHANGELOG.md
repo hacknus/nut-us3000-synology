@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.5-0029 — unreleased source candidate
+
+- Add `geminilake` (DS220+) as a build target and accepted runtime platform;
+  `epyc7002` remains the default. Not yet built or tested on hardware.
+- No change to NUT, libusb, UPS identity checks or lifecycle behavior.
+
 ## 2.8.5-0022 — 2026-10-20
 
 - Promote the tested RC1 to the final release without rebuilding the SPK or

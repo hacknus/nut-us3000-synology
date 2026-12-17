@@ -14,8 +14,14 @@ mode_is_0600() {
     esac
 }
 
-[ "$#" -eq 1 ] || exit 64
+[ "$#" -eq 1 ] || [ "$#" -eq 2 ] || exit 64
 cache_dir=$1
+target_arch=${2:-epyc7002}
+case "$target_arch" in
+    epyc7002) lock_name=synology-toolkit.md5 ;;
+    geminilake) lock_name=synology-toolkit-geminilake.md5 ;;
+    *) exit 64 ;;
+esac
 case "/$cache_dir/" in
     *'/../'*|*'/./'*) exit 64 ;;
 esac
@@ -32,7 +38,7 @@ for target in "$cache_dir/verified" "$cache_dir/SHA256SUMS" "$cache_dir/PROVENAN
 done
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-lock_file=$script_dir/../sources/synology-toolkit.md5
+lock_file=$script_dir/../sources/$lock_name
 [ -f "$lock_file" ] || fail "publisher lock is missing"
 
 tmp=$(mktemp -d "$cache_dir/.fetch-verify-toolkit.XXXXXX") || exit 1
@@ -68,7 +74,7 @@ while IFS=' ' read -r publisher_md5 name url extra || [ -n "${publisher_md5}${na
     esac
     [ "${#publisher_md5}" -eq 32 ] || fail "invalid publisher md5"
     case "$name" in
-        base_env-7.2.txz|ds.epyc7002-7.2.dev.txz|ds.epyc7002-7.2.env.txz|epyc7002-gcc1220_glibc236_x86_64-GPL.txz) ;;
+        base_env-7.2.txz|"ds.$target_arch-7.2.dev.txz"|"ds.$target_arch-7.2.env.txz"|"$target_arch-gcc1220_glibc236_x86_64-GPL.txz") ;;
         *) fail "unexpected archive basename" ;;
     esac
     if grep -F -x -- "$name" "$seen" >/dev/null 2>&1; then
@@ -117,7 +123,7 @@ while IFS=' ' read -r publisher_md5 name url extra || [ -n "${publisher_md5}${na
 done < "$lock_file"
 
 [ "$count" -eq 4 ] || fail "publisher lock must contain four archives"
-for name in base_env-7.2.txz ds.epyc7002-7.2.dev.txz ds.epyc7002-7.2.env.txz epyc7002-gcc1220_glibc236_x86_64-GPL.txz; do
+for name in base_env-7.2.txz "ds.$target_arch-7.2.dev.txz" "ds.$target_arch-7.2.env.txz" "$target_arch-gcc1220_glibc236_x86_64-GPL.txz"; do
     grep -F -x -- "$name" "$seen" >/dev/null 2>&1 || fail "publisher lock is incomplete"
 done
 
@@ -137,7 +143,7 @@ if [ -e "$cache_dir/verified" ]; then
     [ -d "$cache_dir/verified" ] || fail "verified is not a directory"
     entry_count=$(find "$cache_dir/verified" -mindepth 1 -maxdepth 1 -print | wc -l | awk '{print $1}')
     [ "$entry_count" -eq 4 ] || fail "verified contains unexpected entries"
-    for name in base_env-7.2.txz ds.epyc7002-7.2.dev.txz ds.epyc7002-7.2.env.txz epyc7002-gcc1220_glibc236_x86_64-GPL.txz; do
+    for name in base_env-7.2.txz "ds.$target_arch-7.2.dev.txz" "ds.$target_arch-7.2.env.txz" "$target_arch-gcc1220_glibc236_x86_64-GPL.txz"; do
         target=$cache_dir/verified/$name
         [ -L "$target" ] && fail "verified archive is a symlink"
         [ -f "$target" ] || fail "verified archive is missing"

@@ -14,6 +14,7 @@ ALLOWED_KEYS = {
     "NUT_SHA256",
     "PACKAGE_VERSION",
     "SPKSRC_COMMIT",
+    "TARGET_ARCH",
 }
 
 

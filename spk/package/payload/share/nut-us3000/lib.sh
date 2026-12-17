@@ -147,7 +147,7 @@ nutus3000_validate_platform() {
     nutus3000_vp_platform_count=0
     for nutus3000_vp_token in $nutus3000_vp_uname; do
         case $nutus3000_vp_token in
-            synology_epyc7002_*)
+            synology_epyc7002_*|synology_geminilake_*)
                 nutus3000_vp_platform_count=$((nutus3000_vp_platform_count + 1))
                 ;;
         esac

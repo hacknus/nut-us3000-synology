@@ -18,6 +18,10 @@ If this exact 0028 is installed, no reinstall is needed.
 See [validation scope and limits](docs/VALIDATION.md).
 Previous stable: [2.8.5-0022](https://github.com/udachneg/nut-us3000-synology/releases/tag/v2.8.5-0022).
 
+**Synology DS220+ (`geminilake`):** the 0028 SPK does not support it. Source version
+0029 adds a build target that is not yet built or tested on hardware; see
+[DS220+ build and checks](docs/DS220PLUS.md).
+
 ## Tested compatibility
 
 Evidence is limited to this hardware and the following DSM-specific scope:

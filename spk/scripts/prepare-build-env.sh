@@ -17,9 +17,11 @@ canonical_directory() {
     [ "$resolved" = "$1" ]
 }
 
-[ "$#" -eq 2 ] || exit 64
+[ "$#" -eq 2 ] || [ "$#" -eq 3 ] || exit 64
 project_root=$1
 cache_name=$2
+target_arch=${3:-epyc7002}
+case "$target_arch" in epyc7002|geminilake) ;; *) exit 64 ;; esac
 case "$project_root" in /*) ;; *) exit 64 ;; esac
 canonical_directory "$project_root" || exit 64
 case "$cache_name" in ''|*[!A-Za-z0-9_.-]*) exit 64 ;; esac
@@ -63,7 +65,7 @@ git clone "$SPKSRC_URL" "$attempt/spksrc"
 git -C "$attempt/spksrc" checkout --detach "$SPKSRC_COMMIT"
 [ "$(git -C "$attempt/spksrc" rev-parse HEAD)" = "$SPKSRC_COMMIT" ] || fail 'spksrc checkout mismatch'
 
-/bin/sh "$project_root/spk/scripts/fetch-verify-toolkit.sh" "$attempt/toolkit"
+/bin/sh "$project_root/spk/scripts/fetch-verify-toolkit.sh" "$attempt/toolkit" "$target_arch"
 
 docker volume create "$cache_name" >/dev/null
 volume_created=yes
@@ -75,12 +77,12 @@ docker run --rm --platform "$BUILDER_PLATFORM" --network none \
     "$BUILDER_IMAGE" /bin/sh -c '
         set -eu
         mkdir -p /spksrc/distrib/toolchain/7.2 /spksrc/distrib/toolkit/7.2
-        cp -a /toolkit/epyc7002-gcc1220_glibc236_x86_64-GPL.txz /spksrc/distrib/toolchain/7.2/
-        cp -a /toolkit/ds.epyc7002-7.2.dev.txz /spksrc/distrib/toolkit/7.2/
-    '
+        cp -a /toolkit/"$1"-gcc1220_glibc236_x86_64-GPL.txz /spksrc/distrib/toolchain/7.2/
+        cp -a /toolkit/ds."$1"-7.2.dev.txz /spksrc/distrib/toolkit/7.2/
+    ' stage-toolkit "$target_arch"
 docker run --rm --platform "$BUILDER_PLATFORM" --network none \
     -v "$cache_name:/spksrc" -w /spksrc \
-    "$BUILDER_IMAGE" /usr/bin/make -C toolchain/syno-epyc7002-7.2 \
+    "$BUILDER_IMAGE" /usr/bin/make -C "toolchain/syno-$target_arch-7.2" \
     PRE_RUSTC_TARGET=nut_us3000_skip_rust_pre \
     RUSTC_TARGET=nut_us3000_skip_rust \
     POST_RUSTC_TARGET=nut_us3000_skip_rust_post \
@@ -88,7 +90,7 @@ docker run --rm --platform "$BUILDER_PLATFORM" --network none \
 docker run --rm --platform "$BUILDER_PLATFORM" --network none \
     -v "$cache_name:/spksrc" \
     "$BUILDER_IMAGE" /bin/sh -c \
-    'umask 022; printf "BUILDER_IMAGE_ID=%s\nSPKSRC_COMMIT=%s\n" "$1" "$2" > /spksrc/.nut-us3000-build-base' \
-    build-metadata "$image_id" "$SPKSRC_COMMIT"
+    'umask 022; printf "BUILDER_IMAGE_ID=%s\nSPKSRC_COMMIT=%s\nTARGET_ARCH=%s\n" "$1" "$2" "$3" > /spksrc/.nut-us3000-build-base' \
+    build-metadata "$image_id" "$SPKSRC_COMMIT" "$target_arch"
 
-printf '%s\n' "BUILD_ENV_PREPARED cache=$cache_name image_id=$image_id commit=$SPKSRC_COMMIT"
+printf '%s\n' "BUILD_ENV_PREPARED cache=$cache_name image_id=$image_id commit=$SPKSRC_COMMIT arch=$target_arch"

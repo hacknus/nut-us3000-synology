@@ -1,5 +1,9 @@
 # Reproducible build
 
+> The scripts in this source tree now build **0029**, for `epyc7002` (default) or
+> `geminilake` (DS220+, see [DS220PLUS.md](DS220PLUS.md)). Output names use `0029`.
+> To reproduce 0028 as described below, check out tag `v2.8.5-0028`.
+
 This document describes the developer build path for NUT US3000
 `2.8.5-0028`. It is not part of the ordinary DSM installation flow.
 
