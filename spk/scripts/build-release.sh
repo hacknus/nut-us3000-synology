@@ -87,12 +87,15 @@ for volume in "$volume_a" "$volume_b"; do
         "$BUILDER_IMAGE" /bin/sh -c 'cp -a /from/. /to/'
 done
 
+# The inspector needs no root. Running it as the caller keeps its 0600 manifests
+# readable here; Docker on Linux would otherwise create them owned by root.
+host_user=$(id -u):$(id -g)
 mkdir "$attempt/a" "$attempt/b" "$attempt/canonical" "$attempt/manifests"
 docker run --rm --platform "$BUILDER_PLATFORM" --network none \
     -v "$project_root:/project:ro" -v "$volume_a:/spksrc" -v "$attempt/a:/output" \
     "$BUILDER_IMAGE" /bin/sh /project/spk/scripts/build-spksrc-spk.sh /project /spksrc /output "$target_arch"
 printf '%s\n' 'BUILD_A=PASS network=none'
-docker run --rm --platform "$BUILDER_PLATFORM" --network none \
+docker run --rm --platform "$BUILDER_PLATFORM" --network none --user "$host_user" \
     -v "$project_root:/project:ro" -v "$attempt/a:/output:ro" -v "$attempt/manifests:/manifests" \
     "$BUILDER_IMAGE" /usr/bin/python3 /project/spk/scripts/inspect-spk.py \
     /project "/output/$SPK_NAME" /usr/bin/x86_64-linux-gnu-readelf /manifests/a.json "$target_arch"
@@ -101,7 +104,7 @@ docker run --rm --platform "$BUILDER_PLATFORM" --network none \
     -v "$project_root:/project:ro" -v "$volume_b:/spksrc" -v "$attempt/b:/output" \
     "$BUILDER_IMAGE" /bin/sh /project/spk/scripts/build-spksrc-spk.sh /project /spksrc /output "$target_arch"
 printf '%s\n' 'BUILD_B=PASS network=none'
-docker run --rm --platform "$BUILDER_PLATFORM" --network none \
+docker run --rm --platform "$BUILDER_PLATFORM" --network none --user "$host_user" \
     -v "$project_root:/project:ro" -v "$attempt/b:/output:ro" -v "$attempt/manifests:/manifests" \
     "$BUILDER_IMAGE" /usr/bin/python3 /project/spk/scripts/inspect-spk.py \
     /project "/output/$SPK_NAME" /usr/bin/x86_64-linux-gnu-readelf /manifests/b.json "$target_arch"
@@ -114,7 +117,7 @@ fi
 printf '%s\n' 'NORMALIZED_REBUILD_MATCH=YES'
 cp "$attempt/a/$SPK_NAME" "$attempt/canonical/$SPK_NAME"
 chmod 644 "$attempt/canonical/$SPK_NAME"
-docker run --rm --platform "$BUILDER_PLATFORM" --network none \
+docker run --rm --platform "$BUILDER_PLATFORM" --network none --user "$host_user" \
     -v "$project_root:/project:ro" -v "$attempt/canonical:/canonical:ro" -v "$attempt/manifests:/manifests" \
     "$BUILDER_IMAGE" /usr/bin/python3 /project/spk/scripts/inspect-spk.py \
     /project "/canonical/$SPK_NAME" /usr/bin/x86_64-linux-gnu-readelf /manifests/canonical.json "$target_arch"
