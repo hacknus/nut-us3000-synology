@@ -54,6 +54,35 @@ jobs:
           ls -l "$out"
           cat "$out"/*.spk.sha256
 
+      - name: Diagnose differing rebuilds
+        if: failure()
+        run: |
+          set -u
+          d=$RUNNER_TEMP/diag; mkdir -p "$d"
+          image=$(grep '^BUILDER_IMAGE=' spk/sources/spksrc.lock | cut -d= -f2-)
+          for side in a b; do
+            vol=$(docker volume ls -q --filter "name=nut-us3000-ci-$GITHUB_RUN_ID-$TARGET_ARCH-build-$side-" | head -1)
+            [ -n "$vol" ] || continue
+            mkdir -p "$d/$side/payload"
+            docker run --rm --network none -v "$vol:/v:ro" -v "$d/$side:/o" "$image" \
+              /bin/sh -c 'cp /v/packages/*.spk /o/ && chmod 644 /o/*.spk'
+            tar -xOf "$d/$side"/*.spk package.tgz | tar -xzf - -C "$d/$side/payload"
+          done
+          cd "$d"
+          for f in $(cd a/payload && find . -type f | sort); do
+            cmp -s "a/payload/$f" "b/payload/$f" && continue
+            echo "=== DIFFERS: $f ($(cmp -l "a/payload/$f" "b/payload/$f" 2>/dev/null | wc -l) bytes)"
+            diff <(strings -n 6 "a/payload/$f") <(strings -n 6 "b/payload/$f") | head -40 || :
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rebuild-diff-${{ env.TARGET_ARCH }}
+          path: ${{ runner.temp }}/diag/*/*.spk
+          if-no-files-found: ignore
+          retention-days: 7
+
       - uses: actions/upload-artifact@v4
         with:
           name: nut-us3000-${{ env.TARGET_ARCH }}-0029

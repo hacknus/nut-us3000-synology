@@ -106,7 +106,11 @@ docker run --rm --platform "$BUILDER_PLATFORM" --network none \
     "$BUILDER_IMAGE" /usr/bin/python3 /project/spk/scripts/inspect-spk.py \
     /project "/output/$SPK_NAME" /usr/bin/x86_64-linux-gnu-readelf /manifests/b.json "$target_arch"
 
-cmp -s "$attempt/manifests/a.json" "$attempt/manifests/b.json" || fail 'normalized rebuild manifests differ'
+if ! cmp -s "$attempt/manifests/a.json" "$attempt/manifests/b.json"; then
+    # Manifest lines are only paths, modes and hashes; show which ones differ.
+    diff "$attempt/manifests/a.json" "$attempt/manifests/b.json" >&2 || :
+    fail 'normalized rebuild manifests differ'
+fi
 printf '%s\n' 'NORMALIZED_REBUILD_MATCH=YES'
 cp "$attempt/a/$SPK_NAME" "$attempt/canonical/$SPK_NAME"
 chmod 644 "$attempt/canonical/$SPK_NAME"
